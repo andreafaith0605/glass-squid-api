@@ -8,6 +8,9 @@ from api.routes.health import health_bp
 from api.routes.organizations import org_bp
 from api.utils.envelope import error
 from api.utils.opcodes import OpCode
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Configure logging
 logging.basicConfig(
