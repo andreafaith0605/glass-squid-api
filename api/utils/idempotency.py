@@ -1,7 +1,7 @@
 """Idempotency key storage for write operations."""
 import time
 import threading
-from typing import Optional
+from typing import Any, Optional
 from api.utils.config import get_config
 
 
