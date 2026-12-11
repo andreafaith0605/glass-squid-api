@@ -31,6 +31,15 @@ class TestHealthEndpoint:
         assert data["data"]["status"] == "degraded"
         assert data["data"]["database"] == "disconnected"
 
+    def test_health_hides_database_exceptions(self, client, mock_supabase):
+        """Database exception details are never included in the response."""
+        mock_supabase.health_check.side_effect = RuntimeError("database credentials invalid")
+
+        response = client.get("/api/health")
+
+        assert response.status_code == 503
+        assert "credentials invalid" not in response.get_data(as_text=True)
+
     def test_health_response_envelope(self, client, mock_supabase):
         """Health check uses standard response envelope."""
         mock_supabase.health_check.return_value = True
@@ -42,3 +51,8 @@ class TestHealthEndpoint:
         assert "feedback" in data
         assert "opCode" in data["feedback"]
         assert "message" in data["feedback"]
+
+    def test_health_is_open_to_direct_requests(self, client, mock_supabase):
+        """Health checks do not require an Authorization header."""
+        response = client.get("/api/health")
+        assert response.status_code == 200

@@ -9,7 +9,7 @@ def get_config() -> dict:
     cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:5173")
     return {
         "supabase_url": os.getenv("SUPABASE_URL"),
-        "supabase_service_key": os.getenv("SUPABASE_SERVICE_KEY"),
+        "supabase_key": os.getenv("SUPABASE_KEY"),
         "cors_origins": [o.strip() for o in cors_origins.split(",") if o.strip()],
         "bearer_token": os.getenv("BEARER_TOKEN", "dev-token-change-in-production"),
         "idempotency_ttl": int(os.getenv("IDEMPOTENCY_TTL", "3600")),
@@ -22,6 +22,6 @@ def validate_config() -> list[str]:
     missing = []
     if not config["supabase_url"]:
         missing.append("SUPABASE_URL")
-    if not config["supabase_service_key"]:
-        missing.append("SUPABASE_SERVICE_KEY")
+    if not config["supabase_key"]:
+        missing.append("SUPABASE_KEY")
     return missing

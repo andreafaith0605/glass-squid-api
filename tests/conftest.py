@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 # Set test environment variables BEFORE importing app modules
 os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
-os.environ.setdefault("SUPABASE_SERVICE_KEY", "test-service-key")
+os.environ.setdefault("SUPABASE_KEY", "sb_secret_test-service-key")
 os.environ.setdefault("BEARER_TOKEN", "test-token")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:3000")
 os.environ.setdefault("IDEMPOTENCY_TTL", "3600")

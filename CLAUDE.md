@@ -35,7 +35,7 @@ pytest --cov=api --cov-report=term-missing
 | Variable | Required | Description | Default |
 |----------|----------|-------------|---------|
 | `SUPABASE_URL` | Yes | Supabase project URL | - |
-| `SUPABASE_SERVICE_KEY` | Yes | Supabase service role key (bypasses RLS) | - |
+| `SUPABASE_KEY` | Yes | Supabase server key (secret key or legacy service-role JWT) | - |
 | `CORS_ORIGINS` | No | Comma-separated allowed origins | `http://localhost:3000,http://localhost:5173` |
 | `BEARER_TOKEN` | No | Static bearer token for stub auth | `replace-with-a-long-random-string` |
 | `IDEMPOTENCY_TTL` | No | Idempotency key TTL in seconds | `3600` |
@@ -43,7 +43,7 @@ pytest --cov=api --cov-report=term-missing
 
 ### Required for Production
 - `SUPABASE_URL` - From Supabase dashboard → Settings → API
-- `SUPABASE_SERVICE_KEY` - From Supabase dashboard → Settings → API → service_role key
+- `SUPABASE_KEY` - A Supabase secret key, or a legacy `service_role` JWT, from the Supabase dashboard
 - `CORS_ORIGINS` - Your frontend URL(s), e.g., `https://your-app.vercel.app`
 - `BEARER_TOKEN` - Generate a secure random token
 
@@ -133,7 +133,7 @@ Every response uses:
 ## Database
 - Schema: `glass-squid-specs/Design/db-schema/v1.0.0.sql`
 - Run in Supabase SQL Editor (comment out `pg_advisory_xact_lock` line 16)
-- Flask uses `SUPABASE_SERVICE_KEY` → bypasses RLS, enforces org checks in code
+- Flask uses `SUPABASE_KEY` → bypasses RLS, enforces org checks in code
 - Tables: `account`, `organization`, `membership`, `category`, `fine_type`, `fine`, `financial_transaction`, `transaction_private`, `receipt`, `audit_event`, `setting`
 - Views: `fine_state`, `category_budget`, `organization_dashboard`
 
