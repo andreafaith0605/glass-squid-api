@@ -5,6 +5,7 @@ from flask import Flask, request
 from api.utils.config import get_config, validate_config
 from api.services.cors import cors_middleware
 from api.services.auth import require_bearer_token
+from api.services.proxy_auth import require_web_proxy
 from api.services.health import health_check
 from api.services.idempotency_middleware import idempotent
 from api.services.organizations import create_organization, list_organizations
@@ -58,8 +59,8 @@ def root():
 
 # Route definitions live here; endpoint behavior stays in api/services and api/utils.
 app.route("/api/health", methods=["GET"])(health_check)
-app.route("/api/organizations", methods=["GET"])(require_bearer_token(list_organizations))
-app.route("/api/organizations", methods=["POST"])(require_bearer_token(idempotent(create_organization)))
+app.route("/api/organizations", methods=["GET"])(require_web_proxy(require_bearer_token(list_organizations)))
+app.route("/api/organizations", methods=["POST"])(require_web_proxy(require_bearer_token(idempotent(create_organization))))
 
 
 if __name__ == "__main__":

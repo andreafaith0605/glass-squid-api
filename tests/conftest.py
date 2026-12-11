@@ -7,6 +7,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
 os.environ.setdefault("SUPABASE_KEY", "sb_secret_test-service-key")
 os.environ.setdefault("BEARER_TOKEN", "test-token")
+os.environ.setdefault("GLASS_SQUID_API_PROXY_KEY", "test-api-proxy-key")
+os.environ.setdefault("GLASS_SQUID_WEB_PROXY_KEY", "test-web-proxy-key")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:3000")
 os.environ.setdefault("IDEMPOTENCY_TTL", "3600")
 
@@ -24,6 +26,15 @@ def client():
     flask_app.config["TESTING"] = True
     with flask_app.test_client() as client:
         yield client
+
+
+@pytest.fixture
+def web_proxy_headers():
+    """Private headers added by the web server, not a browser."""
+    return {
+        "X-Glass-Squid-Api-Proxy-Key": "test-api-proxy-key",
+        "X-Glass-Squid-Web-Proxy-Key": "test-web-proxy-key",
+    }
 
 
 @pytest.fixture

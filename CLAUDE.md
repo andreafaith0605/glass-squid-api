@@ -38,6 +38,8 @@ pytest --cov=api --cov-report=term-missing
 | `SUPABASE_KEY` | Yes | Supabase server key (secret key or legacy service-role JWT) | - |
 | `CORS_ORIGINS` | No | Comma-separated allowed origins | `http://localhost:3000,http://localhost:5173` |
 | `BEARER_TOKEN` | No | Static bearer token for stub auth | `replace-with-a-long-random-string` |
+| `GLASS_SQUID_API_PROXY_KEY` | Yes | Private key injected by the web proxy | - |
+| `GLASS_SQUID_WEB_PROXY_KEY` | Yes | Private key injected by the web proxy | - |
 | `IDEMPOTENCY_TTL` | No | Idempotency key TTL in seconds | `3600` |
 | `PORT` | No | Local Flask port | `5000` |
 
@@ -46,6 +48,7 @@ pytest --cov=api --cov-report=term-missing
 - `SUPABASE_KEY` - A Supabase secret key, or a legacy `service_role` JWT, from the Supabase dashboard
 - `CORS_ORIGINS` - Your frontend URL(s), e.g., `https://your-app.vercel.app`
 - `BEARER_TOKEN` - Generate a secure random token
+- `GLASS_SQUID_API_PROXY_KEY` and `GLASS_SQUID_WEB_PROXY_KEY` - Generate distinct secrets and configure the same values on the web deployment. Do not expose or log either value.
 
 ## Project Structure
 `app.py` owns URL-to-handler registration. Endpoint behavior belongs in the
@@ -129,6 +132,10 @@ Every response uses:
 - Allow-list from `CORS_ORIGINS` env var
 - Credentials allowed
 - Preflight (OPTIONS) handled automatically
+
+### Web proxy
+- Web-only operations require `X-Glass-Squid-Api-Proxy-Key` and `X-Glass-Squid-Web-Proxy-Key`, which the Nuxt server injects.
+- `GET /api/health` remains open for direct health checks.
 
 ## Database
 - Schema: `glass-squid-specs/Design/db-schema/v1.0.0.sql`

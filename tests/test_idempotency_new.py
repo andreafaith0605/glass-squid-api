@@ -5,8 +5,8 @@ from api.services.idempotency_middleware import idempotent
 from api.utils.opcodes import OpCode
 
 
-def test_missing_idempotency_key(client):
-    response = client.post("/api/organizations", headers={"Authorization": "Bearer test-token"}, json={"name": "Test Org"})
+def test_missing_idempotency_key(client, web_proxy_headers):
+    response = client.post("/api/organizations", headers={**web_proxy_headers, "Authorization": "Bearer test-token"}, json={"name": "Test Org"})
     assert response.status_code == 400
     assert response.get_json()["feedback"]["opCode"] == OpCode.BAD_REQUEST
 
