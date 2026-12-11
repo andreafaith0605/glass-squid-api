@@ -53,6 +53,9 @@ def reset_config():
     # Also clear the supabase service singleton
     import api.services.supabase
     api.services.supabase._supabase_service = None
+    from api.utils.idempotency import idempotency_store
+    idempotency_store.clear()
     yield
     get_config.cache_clear()
     api.services.supabase._supabase_service = None
+    idempotency_store.clear()

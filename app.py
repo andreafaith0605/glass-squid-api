@@ -4,8 +4,10 @@ import logging
 from flask import Flask, request
 from api.utils.config import get_config, validate_config
 from api.services.cors import cors_middleware
-from api.routes.health import health_bp
-from api.routes.organizations import org_bp
+from api.services.auth import require_bearer_token
+from api.services.health import health_check
+from api.services.idempotency_middleware import idempotent
+from api.services.organizations import create_organization, list_organizations
 from api.utils.envelope import error
 from api.utils.opcodes import OpCode
 from dotenv import load_dotenv
@@ -30,11 +32,6 @@ app = Flask(__name__)
 # Apply CORS middleware
 cors_middleware(app)
 
-# Register blueprints
-app.register_blueprint(health_bp)
-app.register_blueprint(org_bp)
-
-
 @app.before_request
 def log_request():
     """Log incoming requests (without sensitive data)."""
@@ -57,6 +54,12 @@ def root():
         "health": "/api/health",
         "docs": "See CLAUDE.md for usage"
     }, 200
+
+
+# Route definitions live here; endpoint behavior stays in api/services and api/utils.
+app.route("/api/health", methods=["GET"])(health_check)
+app.route("/api/organizations", methods=["GET"])(require_bearer_token(list_organizations))
+app.route("/api/organizations", methods=["POST"])(require_bearer_token(idempotent(create_organization)))
 
 
 if __name__ == "__main__":

@@ -37,13 +37,6 @@ class TestAuthMiddleware:
         """Request with valid bearer token succeeds."""
         monkeypatch.setenv("BEARER_TOKEN", "test-token")
 
-        # Need to reimport to pick up new env var
-        import importlib
-        import api.services.auth
-        importlib.reload(api.services.auth)
-        import api.routes.organizations
-        importlib.reload(api.routes.organizations)
-
         response = client.get(
             "/api/organizations",
             headers={"Authorization": "Bearer test-token"}

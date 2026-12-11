@@ -1,7 +1,7 @@
 # Glass Squid API - Development Guide
 
 ## Overview
-Flask 3 backend for Glass Squid, deployed to Vercel via `@vercel/python`. Routes in `app.py`, logic in `app/` package.
+Flask 3 backend for Glass Squid, deployed to Vercel via `@vercel/python`. Routes in `app.py`, logic in the `api/` package.
 
 ## Quick Start
 
@@ -27,7 +27,7 @@ vercel dev
 ```bash
 pytest -v
 # Or with coverage:
-pytest --cov=app --cov-report=term-missing
+pytest --cov=api --cov-report=term-missing
 ```
 
 ## Environment Variables
@@ -37,7 +37,7 @@ pytest --cov=app --cov-report=term-missing
 | `SUPABASE_URL` | Yes | Supabase project URL | - |
 | `SUPABASE_SERVICE_KEY` | Yes | Supabase service role key (bypasses RLS) | - |
 | `CORS_ORIGINS` | No | Comma-separated allowed origins | `http://localhost:3000,http://localhost:5173` |
-| `BEARER_TOKEN` | No | Static bearer token for stub auth | `dev-token-change-in-production` |
+| `BEARER_TOKEN` | No | Static bearer token for stub auth | `replace-with-a-long-random-string` |
 | `IDEMPOTENCY_TTL` | No | Idempotency key TTL in seconds | `3600` |
 | `PORT` | No | Local Flask port | `5000` |
 
@@ -48,13 +48,16 @@ pytest --cov=app --cov-report=term-missing
 - `BEARER_TOKEN` - Generate a secure random token
 
 ## Project Structure
+`app.py` owns URL-to-handler registration. Endpoint behavior belongs in the
+small modules under `api/services/`; shared concerns belong in `api/utils/`.
+
 ```
 glass-squid-api/
 ├── app.py                 # Flask entry point, Vercel routes here
 ├── vercel.json            # Vercel config (routes → app.py)
 ├── requirements.txt       # Pinned dependencies
 ├── CLAUDE.md              # This file
-├── app/
+├── api/
 │   ├── __init__.py
 │   ├── routes/            # HTTP route handlers
 │   │   ├── __init__.py
@@ -97,7 +100,7 @@ Every response uses:
 }
 ```
 
-### Operation Codes (in `app/utils/opcodes.py`)
+### Operation Codes (in `api/utils/opcodes.py`)
 | Code | HTTP | Meaning |
 |------|------|---------|
 | `OK` | 200 | Success |
@@ -155,7 +158,7 @@ The original prompt referenced paths that don't match this repo:
 API contracts derived from `business-logic-v1.1.md` since no separate API spec exists yet (see `../glass-squid-specs/Development/skills/08_API.md`).
 
 ## Next Steps
-1. Implement real Supabase queries in `app/services/supabase.py`
+1. Implement real Supabase queries in `api/services/supabase.py`
 2. Add organization/membership/transaction routes per business logic
 3. Replace bearer stub with Supabase Auth integration
 4. Add request validation (Pydantic/marshmallow)
