@@ -1,7 +1,7 @@
 """Idempotency middleware for write operations."""
 from copy import deepcopy
 from functools import wraps
-from flask import request
+from flask import g, request
 from api.utils.idempotency import idempotency_store
 from api.utils.envelope import error
 from api.utils.opcodes import OpCode
@@ -30,8 +30,11 @@ def idempotent(f):
         if not idempotency_key:
             return error(OpCode.BAD_REQUEST, "Idempotency-Key header required for write operations").to_dict(), 400
 
-        # Generate a unique key combining the idempotency key with the route
-        full_key = f"{request.method}:{request.path}:{idempotency_key}"
+        # Claim before executing the handler.  Scope the claim to the verified
+        # actor so a key supplied by one account cannot replay another
+        # account's write.
+        actor_uuid = getattr(g, "actor_uuid", "anonymous")
+        full_key = f"{actor_uuid}:{request.method}:{request.path}:{idempotency_key}"
 
         is_owner, stored_response = idempotency_store.claim(full_key)
         if not is_owner:
