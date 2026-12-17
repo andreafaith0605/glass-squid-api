@@ -10,6 +10,7 @@ htmlcov/
 venv/
 env/
 .venv/
+.venv-win312/
 
 # Environment files
 .env
