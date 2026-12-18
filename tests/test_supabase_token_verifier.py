@@ -34,7 +34,7 @@ def test_rejects_missing_or_malformed_tokens(token):
 @pytest.mark.parametrize("message", ["invalid", "expired"])
 def test_invalid_expired_or_forbidden_auth_token_is_401(status, message):
     with patch("api.services.supabase_token_verifier.get_supabase") as get_client:
-        get_client.return_value.auth.get_user.side_effect = AuthApiError(message, status, message)
+        get_client.return_value.auth.get_user.side_effect = AuthApiError(message, status, "bad_jwt")
         with pytest.raises(TokenVerificationError) as exc:
             verify_supabase_access_token("bad.token.value")
     assert exc.value.status_code == 401

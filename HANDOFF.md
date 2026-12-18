@@ -4,22 +4,26 @@
 
 **Confidence note:** Reviewed against API e87082d and specs cfd18b4 on 2026-12-13. Source, tests, and local deployment configuration were inspected but not run. No live database or Vercel deployment was inspected.
 
-**Current status update (2026-12-18):** `api/services/supabase_token_verifier.py` now contains an isolated Supabase Auth access-token verifier, with mock-based tests in `tests/test_supabase_token_verifier.py`. It is **not connected** to `api/services/auth.py`, any route, or account resolution. The route behavior described below is the previously inspected baseline; re-check implementation before relying on older observations. No account-resolution endpoint or organization authorization is implemented by this verifier.
+**Current status update (2026-12-18, Milestone 3 local verification):** `POST /api/auth/session`, `GET /api/auth/me`, and live membership-scoped `GET /api/organizations` are now implemented via `api/services/supabase_token_verifier.py`, `api/services/user_access.py`, `api/services/auth_session.py`, `api/services/organization_access.py`, and `api/services/organizations.py`, with optional direct access and strict proxy-pair validation in `api/services/proxy_auth.py`. `pytest -v` passes **88/88** locally (using mocked Supabase clients). `POST /api/organizations` remains a placeholder stub behind static bearer auth (`api/services/auth.py`). Live Supabase / Vercel deployment was not exercised.
 
 ## Runtime structure
 
 | Concern | Location |
 |---|---|
 | Flask app, route registration, generic exception response | app.py |
-| Bearer-token stub | api/services/auth.py |
-| Web-only proxy headers | api/services/proxy_auth.py |
-| Organization list/create placeholders | api/services/organizations.py |
+| Supabase JWT verification | api/services/supabase_token_verifier.py |
+| User auth & linked-account decorators (`X-Request-ID`, `Cache-Control: no-store`) | api/services/user_access.py |
+| Account resolution & current-account access endpoints | api/services/auth_session.py |
+| Membership-scoped organization queries | api/services/organization_access.py |
+| Bearer-token stub (used only by `POST /api/organizations`) | api/services/auth.py |
+| Web proxy header validation (`web_proxy_allowed`, `require_web_proxy`) | api/services/proxy_auth.py |
+| Organization list (live) and create (placeholder) | api/services/organizations.py |
 | Supabase client and server-key check | api/services/supabase.py |
 | Idempotency middleware/store | api/services/idempotency_middleware.py and api/utils/idempotency.py |
 | Pagination and batch limits | api/utils/pagination.py and api/utils/batch.py |
 | Response envelope and opcode registry | api/utils/envelope.py and api/utils/opcodes.py |
 | Configuration | api/utils/config.py and .env.example |
-| Test fixtures and behavior tests | tests/ |
+| Test fixtures and behavior tests (`88/88` passing) | tests/ |
 | Vercel entry/build routing | vercel.json |
 | Cross-repository requirements/contracts | https://github.com/andreafaith0605/glass-squid-specs/blob/main/Development/TRACEABILITY.md |
 
@@ -29,22 +33,23 @@
 |---|---|---|
 | GET / | Public | API name/version and health/docs paths. |
 | GET /api/health | Public | Health handler. |
-| GET /api/organizations | Web proxy headers plus static bearer token | Validates pagination, then returns an empty collection. No Supabase membership query. |
-| POST /api/organizations | Web proxy headers, static bearer token, Idempotency-Key | Accepts one object or bounded batch and returns placeholder UUIDs. No database write. |
+| POST /api/auth/session | Supabase bearer token (direct or valid web proxy pair); rejects any request body | Verifies confirmed email from trusted Supabase Auth lookup, calls `gs_sign_up_account` RPC, maps archive/conflict errors safely, and returns `{"access": {"state": "available" \| "pending_membership"}}`. |
+| GET /api/auth/me | Supabase bearer token + linked non-archived `account` row (direct or valid web proxy pair); rejects any request body | Returns `{"access": {"state": "available" \| "pending_membership"}}` without linking or creating an account (`404` if unlinked, `403` if archived). |
+| GET /api/organizations | Supabase bearer token + linked non-archived `account` row (direct or valid web proxy pair); rejects any request body | Validates pagination (`page`, `page_size` 1–100) and returns deduplicated, sorted active non-archived organizations from `membership` + `organization` for the linked account. |
+| POST /api/organizations | Web proxy headers, static bearer token, Idempotency-Key | Accepts one object or bounded batch (up to 25) and returns placeholder UUIDs. No database write. |
 
-Organization responses use a data/feedback envelope. The documented list pagination is page=1 and page_size=50 by default, bounded to 1–100. Batch create permits up to 25 objects. The web server injects X-Glass-Squid-Api-Proxy-Key and X-Glass-Squid-Web-Proxy-Key. These proxy keys are not a substitute for user authentication.
+Organization and auth responses use a data/feedback envelope. User endpoints attach `X-Request-ID` and `Cache-Control: no-store` and reject malformed or partial web proxy header pairs while allowing direct Android calls without proxy headers.
 
-There is no Google/Supabase session endpoint. The separate verifier function only calls Supabase Auth `get_user(jwt)` and returns the trusted user ID and email; it does not resolve an account, check email confirmation, or authorize access. It is not called by current middleware or routes. There are also no implemented endpoints for organization membership/admin actions, categories, transactions, receipts/signed links, dashboard, history/audit projection, CSV export, fine types, fines, payments, verification, rejection, void, or waiver. Their intended data model is in the specs, not in live handlers.
+There are still no implemented endpoints for real organization creation/admin actions, memberships management, categories, transactions, receipts/signed links, dashboard, history/audit projection, CSV export, fine types, fines, payments, verification, rejection, void, or waiver. Their intended data model is in the specs, not in live handlers.
 
 ## Important security and correctness gaps
 
-1. api/services/auth.py compares the bearer value to a configured static token, then assigns that token string as actor_uuid. It does not validate a JWT/session, derive an account UUID, check verified school email, or enforce role/membership.
-2. api/services/organizations.py returns placeholders. A 200/201 response is not evidence of persistence.
-3. SupabaseService checks a server-role key type and creates a client; set_actor is a no-op. The current handlers do not set transaction-local glass_squid.actor_uuid or use the specified transactional RPC.
-4. Idempotency state is process-local. It cannot guarantee replay behavior across serverless instances/restarts. It scopes by the current static actor, method, route, and key.
-5. Supabase service-role access bypasses RLS. Before returning database rows, the backend must enforce every organization/role check and construct redacted response DTOs. Raw audit JSON and fine private fields must never be exposed indiscriminately.
-6. The schema intentionally lacks physical foreign keys and relies on triggers plus server validation. The present service layer does not implement the required logical-reference validation or complete multi-row financial transaction.
-7. Generic exception handling prevents exception details reaching clients, but the code logs exception traces; review data/secret exposure before connecting production credentials.
+1. `POST /api/organizations` still uses `api/services/auth.py` (static `BEARER_TOKEN` assigned as `actor_uuid`) and returns placeholder UUIDs without persisting to Supabase.
+2. `SupabaseService.set_actor` is still a no-op; future write handlers must set transaction-local `glass_squid.actor_uuid` or use transactional RPCs.
+3. Idempotency state is process-local. It cannot guarantee replay behavior across serverless instances/restarts and is currently scoped by the static token on `POST /api/organizations`.
+4. Supabase service-role access bypasses RLS. Every endpoint must enforce organization/role scoping and redact DTOs server-side; `POST /api/auth/session`, `GET /api/auth/me`, and `GET /api/organizations` do this, while future endpoints must maintain the same boundary.
+5. The schema intentionally lacks physical foreign keys and relies on triggers plus server validation for multi-row financial writes (not yet implemented).
+6. API tests (`88/88` passing) mock Supabase Auth and PostgREST/RPC; hosted database migration (`v1.0.2.sql` / `v1.0.3.sql`) and live integration tests against a real hosted Supabase/Vercel deployment are not yet executed.
 
 ## Database contract and migration boundary
 
